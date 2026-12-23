@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عدّاد توكنز كلود كود</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f5f4, #111111);
+  --surface: light-dark(#ffffff, #191919);
+  --text: light-dark(#191919, #efefef);
+  --muted: light-dark(#666666, #9c9c9c);
+  --line: light-dark(#e2e2e0, #2e2e2e);
+  --hover: light-dark(#f7f8fa, #202224);
+  --input: light-dark(#257de0, #338ced);
+  --output: light-dark(#f47230, #e76624);
+  --write: light-dark(#00b894, #00a888);
+  --read: light-dark(#f2a600, #d28e05);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "Segoe UI", Tahoma, system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 60px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; justify-content: space-between; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+select, input, button { font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; max-width: 100%; }
+#q { flex: 1 1 200px; }
+#project { max-width: 260px; }
+button { cursor: pointer; }
+button:hover { background: var(--hover); }
+:focus-visible { outline: 2px solid var(--input); outline-offset: 1px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.stats > div { padding: 16px 20px; }
+.stats strong { display: block; font-size: 26px; font-weight: 600; line-height: 1.35; }
+.chart { margin: 16px 0; padding: 16px 20px; }
+.chart-head { display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; align-items: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-inline-end: 6px; }
+.plot { direction: ltr; display: grid; grid-template-columns: auto 1fr; gap: 8px; margin-top: 14px; }
+.axis { display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--muted); height: 170px; text-align: right; }
+.axis span { line-height: 1; }
+.bars { height: 170px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); border-top: 1px dashed var(--line); }
+.bar { flex: 1 1 0; max-width: 28px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.bar:hover { background: var(--hover); }
+.bar i { display: block; min-height: 2px; flex: none; }
+.bar i:first-child { border-radius: 4px 4px 0 0; }
+#tip { position: fixed; z-index: 5; pointer-events: none; padding: 10px 12px; font-size: 13px; max-width: 300px; box-shadow: 0 4px 16px #0003; }
+#tip dl, .detail dl { display: grid; grid-template-columns: 1fr auto; gap: 0 18px; margin: 4px 0 0; }
+dd { margin: 0; text-align: left; }
+.clip { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: start; font-weight: 600; font-size: 13px; color: var(--muted); white-space: nowrap; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.n { text-align: left; }
+#rows > tr.p { cursor: pointer; }
+#rows > tr.p:hover { background: var(--hover); }
+.when { min-width: 96px; }
+.ptext { min-width: 240px; }
+.ptext button { all: unset; cursor: pointer; display: block; }
+.ptext button:focus-visible { outline: 2px solid var(--input); }
+.detail { padding: 14px 18px; background: var(--hover); }
+.full { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; margin: 0 0 12px; }
+.detail table { font-size: 13px; }
+.detail th, .detail td { padding: 5px 10px; }
+.empty { padding: 40px; text-align: center; color: var(--muted); }
+#more { margin: 14px auto 0; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>عدّاد توكنز كلود كود</h1>
+    <span class="muted" id="status" role="status">جاري القراءة…</span>
+  </header>
+
+  <div class="filters">
+    <select id="period" aria-label="الفترة">
+      <option value="all">كل الوقت</option><option value="today">اليوم</option>
+      <option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option>
+    </select>
+    <select id="project" aria-label="المشروع"></select>
+    <select id="model" aria-label="الموديل"></select>
+    <select id="sort" aria-label="الترتيب">
+      <option value="new">الأحدث أولاً</option><option value="cost">الأعلى تكلفة</option><option value="total">الأكثر توكنز</option>
+    </select>
+    <input id="q" type="search" placeholder="ابحث بنص البرومت" aria-label="بحث">
+    <button id="csv">تصدير CSV</button>
+  </div>
+
+  <section class="panel stats" id="stats"></section>
+  <p class="muted" id="notes"></p>
+
+  <section class="panel chart" id="chart">
+    <div class="chart-head">
+      <h2 id="charttitle"></h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="plot"><div class="axis" id="axis"></div><div class="bars" id="bars"></div></div>
+  </section>
+
+  <section class="panel scroll">
+    <table>
+      <thead><tr>
+        <th>الوقت</th><th>البرومت</th><th class="n">التكلفة</th><th class="n">المجموع</th><th class="n">الطلبات</th><th class="n">إدخال جديد</th>
+        <th class="n">كتابة كاش</th><th class="n">قراءة كاش</th><th class="n">إخراج</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>ما في برومتات. إذا ما استعملت Claude Code على هالجهاز لسا، اكتب أول برومت وبيطلع هون.</div>
+  </section>
+  <button id="more" hidden>عرض المزيد</button>
+</main>
+<div id="tip" class="panel" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KINDS = [["input", "إدخال جديد"], ["output", "إخراج"], ["write", "كتابة كاش"], ["read", "قراءة كاش"]];
+const int = n => n.toLocaleString("en-US");
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : int(n);
+const usd = n => n == null ? "—" : "$" + (n >= 1 ? n.toFixed(2) : n.toFixed(4));
+const time = ts => ts ? new Date(ts).toLocaleString("ar-u-nu-latn", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+const base = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
+let version = "", raw = null, view = [], limit = 100;
+const open = new Set();
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(k => k != null));
+  return e;
+}
+const num = (v, tag = "td") => el(tag, { className: "num", textContent: v });
+
+function sum(calls) {
+  const s = { input: 0, write: 0, read: 0, output: 0, thinking: 0, searches: 0, cost: 0, unpriced: false,
+              parts: { input: 0, write: 0, read: 0, output: 0 } };
+  for (const c of calls) {
+    s.input += c.t.input; s.write += c.t.write5m + c.t.write1h; s.read += c.t.read;
+    s.output += c.t.output; s.thinking += c.t.thinking; s.searches += c.t.searches;
+    if (!c.cost) s.unpriced = true;
+    else for (const k in s.parts) { s.parts[k] += c.cost[k]; s.cost += c.cost[k]; }
+  }
+  s.total = s.input + s.write + s.read + s.output;
+  return s;
+}
+const costText = s => s.unpriced ? (s.cost ? usd(s.cost) + "+" : "—") : usd(s.cost);
+
+function inPeriod(ts) {
+  const v = $("period").value;
+  if (v === "all") return true;
+  const from = new Date(); from.setHours(0, 0, 0, 0);
+  if (v !== "today") from.setDate(from.getDate() - (+v - 1));
+  return new Date(ts) >= from;
+}
+
+function options(select, all, values, label) {
+  const old = select.value;
+  select.replaceChildren(el("option", { value: "", textContent: all }),
+    ...values.map(v => el("option", { value: v, textContent: label(v) })));
+  select.value = values.includes(old) ? old : "";
+}
+
+function label(p) {
+  return p.text || "نشاط بلا برومت مسجّل";
+}
+
+function render() {
+  if (!raw) return;
+  const project = $("project").value, model = $("model").value, q = $("q").value.trim().toLowerCase();
+  const list = raw.prompts
+    .filter(p => inPeriod(p.ts) && (!project || p.project === project) && (!q || p.text.toLowerCase().includes(q)))
+    .map(p => ({ ...p, calls: model ? p.calls.filter(c => c.model === model) : p.calls }))
+    .filter(p => p.calls.length)
+    .map(p => ({ ...p, s: sum(p.calls) }));
+  const byTime = [...list];
+  const sort = $("sort").value;
+  if (sort !== "new") list.sort((a, b) => b.s[sort] - a.s[sort]);
+  view = list;
+
+  const all = sum(list.flatMap(p => p.calls)), n = list.length;
+  const stat = (name, value, note) => el("div", {}, el("span", { className: "muted", textContent: name }),
+    el("strong", {}, num(value, "span")), el("span", { className: "muted", textContent: note }));
+  const cached = all.input + all.write + all.read ? Math.round(100 * all.read / (all.input + all.write + all.read)) : 0;
+  $("stats").replaceChildren(
+    stat("مجموع التوكنز", short(all.total), `${cached}% من المدخلات انقرأت من الكاش`),
+    stat("التكلفة بأسعار API", costText(all), "تقديرية، مو فاتورة اشتراكك"),
+    stat("عدد البرومتات", int(n), `${int(list.reduce((a, p) => a + p.calls.length, 0))} طلب للموديل`),
+    stat("متوسط البرومت", n ? short(Math.round(all.total / n)) : "0", n ? usd(all.cost / n) + " للبرومت" : ""));
+
+  const bg = q ? [] : raw.background.filter(b => inPeriod(b.ts) && (!project || b.project === project) && (!model || b.model === model));
+  const notes = [];
+  if (bg.length) notes.push(`استهلاك إضافي غير محسوب فوق: ${int(bg.reduce((a, b) => a + b.tokens, 0))} توكن (${usd(bg.reduce((a, b) => a + b.cost, 0))}) سجّله كلود كود بدون ما يربطه ببرومت.`);
+  if (all.unpriced) notes.push("في موديل سعره مو معروف للأداة، فتكلفته مو محسوبة. ضيف سعره بقائمة PRICES بملف token_meter.py.");
+  $("notes").textContent = notes.join(" ");
+
+  chart(byTime.slice(0, 40).reverse());
+  $("rows").replaceChildren(...list.slice(0, limit).flatMap(row));
+  $("empty").hidden = n > 0;
+  $("more").hidden = n <= limit;
+}
+
+function chart(items) {
+  $("chart").hidden = !items.length;
+  $("charttitle").textContent = `تكلفة آخر ${items.length} برومت`;
+  const max = Math.max(...items.map(p => p.s.cost), 1e-9);
+  $("axis").replaceChildren(...[max, max / 2, 0].map(v => el("span", { textContent: v ? usd(v) : "$0" })));
+  $("bars").replaceChildren(...items.map(p => {
+    const b = el("button", { className: "bar" });
+    b.setAttribute("aria-label", `${label(p).slice(0, 80)}: ${costText(p.s)}`);
+    const parts = [...KINDS].reverse().filter(([k]) => p.s.parts[k] / max > 0.004);
+    for (const [k] of parts) {
+      const i = el("i");
+      i.style.cssText = `background:var(--${k});height:calc(${100 * p.s.parts[k] / max}% - ${parts.length > 1 ? 1.5 : 0}px)`;
+      b.append(i);
+    }
+    b.onmousemove = e => tip(p, e.clientX, e.clientY);
+    b.onfocus = () => { const r = b.getBoundingClientRect(); tip(p, r.left, r.top); };
+    b.onmouseleave = b.onblur = () => $("tip").hidden = true;
+    b.onclick = () => {
+      open.add(p.id);
+      const at = view.findIndex(v => v.id === p.id);
+      if (at >= limit) limit = at + 1;
+      render();
+      document.querySelector(`[data-id="${CSS.escape(p.id)}"]`)?.scrollIntoView({ block: "center" });
+    };
+    return b;
+  }));
+}
+
+function tip(p, x, y) {
+  const t = $("tip"), dl = el("dl");
+  for (const [k, name] of KINDS) dl.append(el("dt", { textContent: name }), num(`${short(p.s[k])} · ${usd(p.s.parts[k])}`, "dd"));
+  dl.append(el("dt", { textContent: "المجموع" }), num(`${short(p.s.total)} · ${costText(p.s)}`, "dd"));
+  t.replaceChildren(el("div", { className: "clip", dir: "auto", textContent: label(p) }), el("div", { className: "muted", textContent: time(p.ts) }), dl);
+  t.hidden = false;
+  t.style.left = Math.max(8, Math.min(x + 14, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = Math.max(8, y - t.offsetHeight - 12) + "px";
+}
+
+function row(p) {
+  const s = p.s, isOpen = open.has(p.id);
+  const models = [...new Set(p.calls.map(c => c.model.replace("claude-", "")))].join("، ");
+  const btn = el("button", {}, el("span", { className: "clip", dir: "auto", textContent: label(p) }));
+  btn.setAttribute("aria-expanded", isOpen);
+  const tr = el("tr", { className: "p" },
+    el("td", { className: "muted when", textContent: time(p.ts) }),
+    el("td", { className: "ptext" }, btn,
+      el("span", { className: "muted", textContent: [p.auto ? "تلقائي" : null, models, base(p.project)].filter(Boolean).join(" · ") })),
+    num(costText(s)), num(int(s.total)), num(int(p.calls.length)), num(int(s.input)), num(int(s.write)), num(int(s.read)), num(int(s.output)));
+  tr.dataset.id = p.id;
+  tr.onclick = () => {
+    if (String(getSelection())) return;
+    open.has(p.id) ? open.delete(p.id) : open.add(p.id);
+    render();
+    document.querySelector(`[data-id="${CSS.escape(p.id)}"] button`)?.focus({ preventScroll: true });
+  };
+  return isOpen ? [tr, detail(p)] : [tr];
+}
+
+function detail(p) {
+  const s = p.s, w5 = p.calls.reduce((a, c) => a + c.t.write5m, 0), w1 = p.calls.reduce((a, c) => a + c.t.write1h, 0);
+  const context = Math.max(...p.calls.map(c => c.t.input + c.t.write5m + c.t.write1h + c.t.read));
+  const agents = sum(p.calls.filter(c => c.agent));
+  const facts = [
+    `أكبر سياق بطلب واحد: ${int(context)}`,
+    `تفكير (ضمن الإخراج): ${int(s.thinking)}`,
+    `كتابة كاش: ${int(w1)} لساعة، ${int(w5)} لخمس دقايق`,
+    agents.total ? `وكلاء فرعيين: ${int(agents.total)} (${costText(agents)})` : null,
+    s.searches ? `بحث ويب: ${int(s.searches)}` : null,
+    p.title ? `الجلسة: ${p.title}` : null,
+  ].filter(Boolean);
+  const body = p.calls.map((c, i) => el("tr", {},
+    num(int(i + 1)),
+    el("td", { className: "muted", textContent: new Date(c.ts).toLocaleTimeString("ar-u-nu-latn") }),
+    el("td", {}, num(c.model.replace("claude-", ""), "span"), c.agent ? " · وكيل فرعي" : "", c.speed === "fast" ? " · سريع" : ""),
+    el("td", { dir: "ltr", textContent: tools(c.tools) }),
+    num(int(c.t.input)), num(int(c.t.write5m + c.t.write1h)), num(int(c.t.read)), num(int(c.t.output)), num(int(c.t.thinking)),
+    num(c.cost ? usd(Object.values(c.cost).reduce((a, b) => a + b, 0)) : "—")));
+  const heads = ["#", "الوقت", "الموديل", "الأدوات", "إدخال جديد", "كتابة كاش", "قراءة كاش", "إخراج", "تفكير", "التكلفة"];
+  const td = el("td", { colSpan: 9 }, el("div", { className: "full", dir: "auto", textContent: label(p) }),
+    el("p", { className: "muted", textContent: facts.join(" · ") }),
+    el("div", { className: "scroll" }, el("table", {},
+      el("thead", {}, el("tr", {}, ...heads.map((h, i) => el("th", { textContent: h, className: i > 3 ? "n" : "" })))),
+      el("tbody", {}, ...body))));
+  td.className = "detail";
+  return el("tr", {}, td);
+}
+
+function tools(names) {
+  const count = {};
+  for (const n of names) { const k = n.split("__").pop(); count[k] = (count[k] || 0) + 1; }
+  return Object.entries(count).map(([k, v]) => v > 1 ? `${k} ×${v}` : k).join(", ") || "—";
+}
+
+$("csv").onclick = () => {
+  const cell = v => {
+    v = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; // keep spreadsheets from running it as a formula
+    return `"${v.replace(/"/g, '""')}"`;
+  };
+  const head = ["time", "prompt", "project", "session", "models", "requests", "input", "cache_write", "cache_read", "output", "thinking", "total", "cost_usd"];
+  const lines = view.map(p => [p.ts, p.text, p.project, p.session, [...new Set(p.calls.map(c => c.model))].join(" "), p.calls.length,
+    p.s.input, p.s.write, p.s.read, p.s.output, p.s.thinking, p.s.total, p.s.unpriced ? "" : p.s.cost.toFixed(6)]);
+  const url = URL.createObjectURL(new Blob(["\ufeff" + [head, ...lines].map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  el("a", { href: url, download: "claude-tokens.csv" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+for (const id of ["period", "project", "model", "sort", "q"]) $(id).oninput = () => { limit = 100; render(); };
+$("more").onclick = () => { limit += 100; render(); };
+$("legend").replaceChildren(...KINDS.map(([k, name]) => {
+  const i = el("i"); i.style.background = `var(--${k})`;
+  return el("span", {}, i, name);
+}));
+
+async function refresh() {
+  try {
+    const r = await (await fetch("/api/data?v=" + version)).json();
+    if (r.data) {
+      raw = r.data; version = r.version;
+      options($("project"), "كل المشاريع", [...new Set(raw.prompts.map(p => p.project))].sort(), base);
+      options($("model"), "كل الموديلات", [...new Set(raw.prompts.flatMap(p => p.calls.map(c => c.model)))].sort(), m => m);
+      render();
+    }
+    $("status").textContent = "مباشر · آخر فحص " + new Date().toLocaleTimeString("ar-u-nu-latn");
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "الأداة متوقفة. شغّلها من جديد.";
+  }
+  setTimeout(refresh, 3000);
+}
+refresh();
+</script>
+</body>
+</html>
