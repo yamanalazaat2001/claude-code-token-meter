@@ -55,8 +55,8 @@ This is an unofficial tool, not made or endorsed by Anthropic.
 
 إذا طلع تحذير من ويندوز: More info ثم Run anyway.
 
-- `autostart-on.bat` بيشغّلها بالخلفية بدون نافذة، وكل ما تسجّل دخولك.
-- `autostart-off.bat` بيوقفها وبيلغي التشغيل التلقائي.
+- ملف `autostart-on.bat` بيشغّلها بالخلفية بدون نافذة، وكل ما تسجّل دخولك.
+- ملف `autostart-off.bat` بيوقفها وبيلغي التشغيل التلقائي.
 - إذا نقلت المجلد، شغّل `autostart-on.bat` مرة تانية.
 
 ### ماك ولينكس (لسا ما انجرّبت عليهم)
@@ -65,7 +65,7 @@ This is an unofficial tool, not made or endorsed by Anthropic.
 
 ### شو بتحسب
 
-- Claude Code على هالجهاز: الطرفية، تبويب Code بتطبيق سطح المكتب، وإضافات VS Code و JetBrains.
+- بتحسب Claude Code على هالجهاز: الطرفية، تبويب Code بتطبيق سطح المكتب، وإضافات VS Code و JetBrains.
 - ما بتحسب محادثات كلود العادية (الموقع والموبايل وتبويب Chat) ولا الجلسات السحابية.
 - التكلفة تقدير بأسعار الـ API بتاريخ 2026-12-24، مو فاتورة اشتراكك. لإضافة موديل عدّل `PRICES` بملف `token_meter.py`.
 
